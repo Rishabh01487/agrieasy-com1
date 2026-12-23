@@ -60,6 +60,19 @@ function ClipCard({ clip, viewerId, isActive, userInteracted, onDelete }: { clip
     const viewRecordedRef = useRef(false)
     const cardRef = useRef<HTMLDivElement>(null)
 
+    // SYNC muted property imperatively.
+    // React applies the `muted` PROP only at mount — later prop changes are
+    // NOT written to the DOM (long-standing React behavior, react#10389).
+    // Since videos now start MUTED for autoplay policy compliance, the 🔊
+    // unmute button and the after-interaction unmute would otherwise be
+    // silently ignored. This effect guarantees the property always matches.
+    const computedMuted = !!clip.audioUrl || muted || !isActive || !userInteracted
+    useEffect(() => {
+        if (videoRef.current && videoRef.current.muted !== computedMuted) {
+            videoRef.current.muted = computedMuted
+        }
+    }, [computedMuted])
+
     // Backup IntersectionObserver — self-pause when card scrolls out of view.
     // Safety net in case the parent's activeIdx doesn't update reliably.
     useEffect(() => {
@@ -100,6 +113,13 @@ function ClipCard({ clip, viewerId, isActive, userInteracted, onDelete }: { clip
         }
     }, [isActive, clip._id])
 
+    // When this clip becomes the active one again, clear any stale `paused`
+    // flag (e.g. paused via the native control bar before scrolling away)
+    // so it always autoplays on re-entry, like TikTok.
+    useEffect(() => {
+        if (isActive) setPaused(false)
+    }, [isActive])
+
     useEffect(() => {
         if (videoRef.current) {
             if (isActive && !paused) {
@@ -116,8 +136,14 @@ function ClipCard({ clip, viewerId, isActive, userInteracted, onDelete }: { clip
                 })
             } else {
                 videoRef.current.pause()
-                videoRef.current.currentTime = 0
-                setEnded(false)
+                // Keep the play position while paused (tap or native control
+                // button) so resuming continues where it stopped — TikTok
+                // behaviour. Only rewind when the clip scrolls OUT of view,
+                // so re-entering starts fresh.
+                if (!isActive) {
+                    videoRef.current.currentTime = 0
+                    setEnded(false)
+                }
             }
         }
     }, [isActive, paused])
@@ -175,7 +201,17 @@ function ClipCard({ clip, viewerId, isActive, userInteracted, onDelete }: { clip
             setHeartBurst(true)
             setTimeout(() => setHeartBurst(false), 1000)
         } else {
-            setPaused(p => !p)
+            // Single tap = toggle pause. Chrome and Safari ALSO toggle
+            // playback natively when the body of a <video controls> is
+            // clicked, so wait a tick and only apply OUR toggle if the
+            // browser didn't already do it — otherwise the two toggles
+            // cancel out and tapping would appear to do nothing.
+            const before = paused
+            setTimeout(() => {
+                const v = videoRef.current
+                if (!v) return
+                if (v.paused === before) setPaused(p => !p)
+            }, 80)
         }
         lastTapRef.current = now
     }
@@ -287,9 +323,13 @@ function ClipCard({ clip, viewerId, isActive, userInteracted, onDelete }: { clip
                     // video showed only a broken placeholder icon.
                     // If the clip has EXTERNAL music (clip.audioUrl), keep the
                     // video muted permanently so only the music plays.
+                    // (An imperative effect above keeps the property in sync —
+                    // React alone doesn't update muted after mount, react#10389.)
                     muted={!!clip.audioUrl || muted || !isActive || !userInteracted}
-                    playsInline controls={false}
+                    playsInline controls
                     onClick={handleVideoTap}
+                    onPlay={() => setPaused(false)}
+                    onPause={() => setPaused(true)}
                     onEnded={() => setEnded(true)}
                     style={{ width: '100%', height: '100%', objectFit: 'cover', position: 'absolute', top: 0, left: 0, cursor: 'pointer' }} />
             ) : clip.mediaUrl && clip.mediaType === 'image' ? (
@@ -461,8 +501,8 @@ function ClipCard({ clip, viewerId, isActive, userInteracted, onDelete }: { clip
                 </div>
             )}
 
-            {/* Bottom info */}
-            <div style={{ position: 'absolute', bottom: '16px', left: '16px', right: '72px' }}>
+            {/* Bottom info — raised above the native control bar for self-hosted videos */}
+            <div style={{ position: 'absolute', bottom: clip.mediaType === 'video' && !ytId ? '64px' : '16px', left: '16px', right: '72px' }}>
                 <div style={{ display: 'flex', alignItems: 'center', gap: '8px', marginBottom: '4px' }}>
                     <Link href={`/agrisocial/profile/${authorId || '#'}`} style={{ color: SOCIAL.clips.text, fontWeight: 800, fontSize: '0.95rem', textDecoration: 'none' }}>
                         @{(authorName || 'user').toLowerCase().replace(/[^a-z0-9]/g, '')} · {roleLabel[authorRole || ''] || 'Member'}
