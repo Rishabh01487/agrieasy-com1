@@ -3,6 +3,7 @@
 import { useEffect, useState } from 'react'
 import Link from 'next/link'
 import { authFetch } from '@/lib/auth-fetch'
+import { playableVideoUrl } from '@/lib/video-url'
 import { SOCIAL, SHARED } from '@/lib/styles'
 import AgriSocialBottomNav from '../components/AgriSocialBottomNav'
 
@@ -125,13 +126,26 @@ export default function AgriSocialSaved() {
                     <div style={{ display: 'grid', gridTemplateColumns: 'repeat(3, 1fr)', gap: 4 }}>
                         {posts.map(p => {
                             const authorName = typeof p.userId === 'object' ? (p.userId.farmerName || p.userId.firmName || 'User') : 'User'
+                            // Video clips get a first-frame thumbnail so saved
+                            // clips show real footage instead of just a 🎬 icon.
+                            const isVideo = !!p.mediaUrl && (p.mediaType === 'video' || p.type === 'krishiclip')
                             return (
                                 <Link key={p._id} href={`/agrisocial/post/${p._id}`}
                                     style={{ position: 'relative', aspectRatio: '1', background: p.mediaUrl && p.mediaType === 'image' ? `url(${p.mediaUrl}) center/cover` : `linear-gradient(135deg, ${SOCIAL.primary}cc, ${SOCIAL.textSecondary})`, display: 'block', borderRadius: 6, overflow: 'hidden', textDecoration: 'none' }}>
-                                    {(!p.mediaUrl || p.mediaType !== 'image') && (
+                                    {isVideo ? (
+                                        <video src={playableVideoUrl(p.mediaUrl)} preload="metadata" muted playsInline
+                                            style={{ width: '100%', height: '100%', objectFit: 'cover', position: 'absolute', inset: 0 }} />
+                                    ) : (!p.mediaUrl || p.mediaType !== 'image') && (
                                         <div style={{ position: 'absolute', inset: 0, display: 'flex', alignItems: 'center', justifyContent: 'center', flexDirection: 'column', padding: 6, textAlign: 'center' }}>
                                             <span style={{ fontSize: '1.3rem' }}>{p.type === 'krishiclip' ? '🎬' : '📢'}</span>
                                             <p style={{ color: '#fff', fontSize: '0.62rem', margin: '2px 0 0', overflow: 'hidden', textOverflow: 'ellipsis', display: '-webkit-box', WebkitLineClamp: 2, WebkitBoxOrient: 'vertical' } as React.CSSProperties}>{p.caption}</p>
+                                        </div>
+                                    )}
+                                    {isVideo && (
+                                        <div style={{ position: 'absolute', top: 6, right: 6, width: 20, height: 20, borderRadius: '50%', background: '#D9534F', display: 'flex', alignItems: 'center', justifyContent: 'center', boxShadow: '0 2px 6px rgba(0,0,0,0.4)' }}>
+                                            <svg width="9" height="9" viewBox="0 0 24 24" fill="white" style={{ marginLeft: 1 }}>
+                                                <path d="M8 5v14l11-7z" />
+                                            </svg>
                                         </div>
                                     )}
                                     <div style={{ position: 'absolute', bottom: 0, left: 0, right: 0, background: 'linear-gradient(to top, rgba(0,0,0,0.7), transparent)', padding: '8px 6px 5px', display: 'flex', alignItems: 'center', gap: 8 }}>

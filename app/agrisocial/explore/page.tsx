@@ -4,6 +4,7 @@ import { Suspense, useEffect, useState, useRef } from 'react'
 import Link from 'next/link'
 import { useSearchParams } from 'next/navigation'
 import { authFetch } from '@/lib/auth-fetch'
+import { playableVideoUrl } from '@/lib/video-url'
 import { SOCIAL, SHARED } from '@/lib/styles'
 import { Spinner } from '@/app/components/Spinner'
 import { useIsMobile } from '@/lib/use-is-mobile'
@@ -134,6 +135,10 @@ function AgriSocialExploreInner() {
                         {posts.map((p, idx) => {
                             const authorName = typeof p.userId === 'object' ? (p.userId.farmerName || p.userId.firmName || 'User') : 'User'
                             const isLarge = idx % 7 === 6
+                            // Video clips get a first-frame thumbnail (preload=metadata)
+                            // so the grid shows real footage instead of just a 🎬 icon
+                            // on a gradient — matching how the feed renders posts.
+                            const isVideo = !!p.mediaUrl && (p.mediaType === 'video' || p.type === 'krishiclip')
                             return (
                                 <Link key={p._id} href={`/agrisocial/post/${p._id}`}
                                     style={{
@@ -144,10 +149,20 @@ function AgriSocialExploreInner() {
                                         background: p.mediaUrl && p.mediaType === 'image' ? `url(${p.mediaUrl}) center/cover` : `linear-gradient(135deg, ${SOCIAL.primary}cc, ${SOCIAL.textSecondary})`,
                                         display: 'block', borderRadius: 4, overflow: 'hidden', textDecoration: 'none',
                                     }}>
-                                    {p.mediaUrl && p.mediaType === 'image' ? null : (
+                                    {isVideo ? (
+                                        <video src={playableVideoUrl(p.mediaUrl)} preload="metadata" muted playsInline
+                                            style={{ width: '100%', height: '100%', objectFit: 'cover', position: 'absolute', inset: 0 }} />
+                                    ) : p.mediaUrl && p.mediaType === 'image' ? null : (
                                         <div style={{ position: 'absolute', inset: 0, display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', padding: 8, textAlign: 'center' }}>
                                             <span style={{ fontSize: isLarge ? '2.5rem' : '1.5rem', marginBottom: 4 }}>{p.type === 'krishiclip' ? '🎬' : '📢'}</span>
                                             <p style={{ color: '#fff', fontSize: isLarge ? '0.9rem' : '0.7rem', margin: 0, overflow: 'hidden', textOverflow: 'ellipsis', display: '-webkit-box', WebkitLineClamp: isLarge ? 3 : 2, WebkitBoxOrient: 'vertical' } as React.CSSProperties}>{p.caption}</p>
+                                        </div>
+                                    )}
+                                    {isVideo && (
+                                        <div style={{ position: 'absolute', top: 6, right: 6, width: 20, height: 20, borderRadius: '50%', background: '#D9534F', display: 'flex', alignItems: 'center', justifyContent: 'center', boxShadow: '0 2px 6px rgba(0,0,0,0.4)' }}>
+                                            <svg width="9" height="9" viewBox="0 0 24 24" fill="white" style={{ marginLeft: 1 }}>
+                                                <path d="M8 5v14l11-7z" />
+                                            </svg>
                                         </div>
                                     )}
                                     <div style={{ position: 'absolute', bottom: 0, left: 0, right: 0, background: 'linear-gradient(to top, rgba(0,0,0,0.7), transparent)', padding: '8px 6px 5px', display: 'flex', alignItems: 'center', gap: 8 }}>
