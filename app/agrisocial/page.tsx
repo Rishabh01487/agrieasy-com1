@@ -4,6 +4,7 @@ import { useEffect, useState, useCallback, useRef } from 'react'
 import Link from 'next/link'
 import { useRouter } from 'next/navigation'
 import { authFetch } from '@/lib/auth-fetch'
+import { playableVideoUrl } from '@/lib/video-url'
 import { SOCIAL, SHARED } from '@/lib/styles'
 import { Icon, IconButton } from '@/lib/icons'
 import ShareSheet from './components/ShareSheet'
@@ -296,7 +297,7 @@ function PostCard({ post, viewerId, onLike, onDelete }: { post: Post; viewerId: 
                     )}
                 </div>
             ) : post.mediaUrl && post.mediaType === 'video' ? (
-                <video ref={videoRef} src={post.mediaUrl} controls playsInline style={{ width: '100%', maxHeight: '600px', display: 'block', background: '#000' }} />
+                <video ref={videoRef} src={playableVideoUrl(post.mediaUrl)} controls playsInline style={{ width: '100%', maxHeight: '600px', display: 'block', background: '#000' }} />
             ) : null}
 
             {/* Music Sticker — shows if post has audio. Tapping the post image
