@@ -104,7 +104,16 @@ function ClipCard({ clip, viewerId, isActive, userInteracted, onDelete }: { clip
         if (videoRef.current) {
             if (isActive && !paused) {
                 setEnded(false)
-                videoRef.current.play().catch(() => null)
+                // AUTOPLAY FIX: play() on an UNMUTED video without a user
+                // gesture is blocked by Chrome/Safari autoplay policy — the
+                // video never starts and shows a broken placeholder (the
+                // 'only the icon visible' bug). Retry muted if unmuted play
+                // fails: muted autoplay is always allowed.
+                const v = videoRef.current
+                v.play().catch(() => {
+                    v.muted = true
+                    v.play().catch(() => null)
+                })
             } else {
                 videoRef.current.pause()
                 videoRef.current.currentTime = 0
@@ -270,11 +279,15 @@ function ClipCard({ clip, viewerId, isActive, userInteracted, onDelete }: { clip
                     style={{ width: '100%', height: '100%', border: 'none', position: 'absolute', top: 0, left: 0 }} allowFullScreen title="KrishiClip" allow="autoplay" />
             ) : clip.mediaUrl && clip.mediaType === 'video' ? (
                 <video ref={videoRef} src={clip.mediaUrl}
-                    // If the clip has EXTERNAL music (clip.audioUrl), mute the video so
-                    // only the music plays. Otherwise the video's own audio plays. Always
-                    // muted when the clip is NOT active so the previous clip's audio can't
-                    // bleed into the next during scroll.
-                    muted={!!clip.audioUrl || muted || !isActive}
+                    // AUTOPLAY POLICY FIX: a video can only autoplay while
+                    // MUTED (until the user has interacted with the page —
+                    // tap/scroll/keydown, tracked by userInteracted). The old
+                    // calc unmuted the video as soon as isActive flipped true,
+                    // so play() was rejected by the autoplay policy and the
+                    // video showed only a broken placeholder icon.
+                    // If the clip has EXTERNAL music (clip.audioUrl), keep the
+                    // video muted permanently so only the music plays.
+                    muted={!!clip.audioUrl || muted || !isActive || !userInteracted}
                     playsInline controls={false}
                     onClick={handleVideoTap}
                     onEnded={() => setEnded(true)}
