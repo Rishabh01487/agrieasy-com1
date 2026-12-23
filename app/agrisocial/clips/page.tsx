@@ -4,6 +4,7 @@ import { useEffect, useState, useRef } from 'react'
 import Link from 'next/link'
 import { useRouter } from 'next/navigation'
 import { authFetch } from '@/lib/auth-fetch'
+import { playableVideoUrl } from '@/lib/video-url'
 import { SOCIAL, SHARED } from '@/lib/styles'
 import { Spinner, InlineLoader } from '@/app/components/Spinner'
 import { Icon } from '@/lib/icons'
@@ -314,7 +315,12 @@ function ClipCard({ clip, viewerId, isActive, userInteracted, onDelete }: { clip
                 <iframe key={`${ytId}-${isActive ? 'active' : 'inactive'}`} src={`https://www.youtube.com/embed/${ytId}?autoplay=${isActive ? 1 : 0}&mute=0&enablejsapi=1&origin=${typeof window !== 'undefined' ? window.location.origin : 'https://agrieasy.site'}`}
                     style={{ width: '100%', height: '100%', border: 'none', position: 'absolute', top: 0, left: 0 }} allowFullScreen title="KrishiClip" allow="autoplay" />
             ) : clip.mediaUrl && clip.mediaType === 'video' ? (
-                <video ref={videoRef} src={clip.mediaUrl}
+                <video ref={videoRef} src={playableVideoUrl(clip.mediaUrl)}
+                    // HEVC FIX: iPhones upload HEVC (hvc1) videos which
+                    // Chrome/Firefox/Android cannot decode — videoWidth stays
+                    // 0 and NOTHING renders (the 'only an icon visible' bug).
+                    // playableVideoUrl() requests Cloudinary's f_mp4,q_auto
+                    // transcode → H.264 + AAC that plays everywhere.
                     // AUTOPLAY POLICY FIX: a video can only autoplay while
                     // MUTED (until the user has interacted with the page —
                     // tap/scroll/keydown, tracked by userInteracted). The old
