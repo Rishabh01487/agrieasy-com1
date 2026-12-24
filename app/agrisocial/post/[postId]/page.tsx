@@ -4,6 +4,7 @@ import { useEffect, useState, use } from 'react'
 import Link from 'next/link'
 import { useRouter } from 'next/navigation'
 import { authFetch } from '@/lib/auth-fetch'
+import { playableVideoUrl } from '@/lib/video-url'
 import { SOCIAL, SHARED } from '@/lib/styles'
 import { Icon, IconButton } from '@/lib/icons'
 import { shareContent } from '@/lib/share'
@@ -187,7 +188,7 @@ export default function PostDetail({ params }: { params: Promise<{ postId: strin
                             )}
                         </>
                     ) : post.mediaUrl && post.mediaType === 'video' ? (
-                        <video src={post.mediaUrl} controls style={{ width: '100%', maxHeight: '85vh', display: 'block' }} />
+                        <video src={playableVideoUrl(post.mediaUrl)} controls playsInline style={{ width: '100%', maxHeight: '85vh', display: 'block', background: '#000' }} />
                     ) : (
                         <div style={{ height: '100%', minHeight: 400, background: SOCIAL.gradient, display: 'flex', alignItems: 'center', justifyContent: 'center', color: '#fff', fontSize: '4rem' }}>📢</div>
                     )}
